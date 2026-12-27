@@ -62,3 +62,24 @@ test("toJSON keeps sizes as quoted strings", () => {
   assert.equal(json.bids[0]!.size, "1800000000");
   assert.equal(json.market_id, MARKET);
 });
+
+test("removing best prices while inserting worse and better levels keeps cache exact", () => {
+  const book = docBook();
+  // Remove bestBid (410000) and insert only a worse bid (405000): bestBid must fall back to 405000.
+  book.apply([
+    { price: 410000, side: "buy", size: "0", orders: 0 },
+    { price: 405000, side: "buy", size: "5000000", orders: 1 },
+    // Remove bestAsk (420000) and insert a better ask (418000): bestAsk must become 418000.
+    { price: 420000, side: "sell", size: "0", orders: 0 },
+    { price: 418000, side: "sell", size: "5000000", orders: 1 },
+  ]);
+  assert.equal(book.bestBid(), 405000);
+  assert.equal(book.bestAsk(), 418000);
+  // Now remove 405000 and add 412000, then remove 412000 in the same batch: must fall back to 400000.
+  book.apply([
+    { price: 405000, side: "buy", size: "0", orders: 0 },
+    { price: 412000, side: "buy", size: "5000000", orders: 1 },
+    { price: 412000, side: "buy", size: "0", orders: 0 },
+  ]);
+  assert.equal(book.bestBid(), 400000);
+});
