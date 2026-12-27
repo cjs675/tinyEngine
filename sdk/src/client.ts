@@ -366,7 +366,11 @@ export class TinyClient {
       const error = errorFromResponse("trade", "POST", path, status, res.headers, text);
       if (status === 401 && error.reason === "stale_timestamp" && !resyncedClock) {
         resyncedClock = true;
-        await this.syncClock();
+        try {
+          await this.syncClock();
+        } catch {
+          throw Object.assign(error, { uncertain });
+        }
         this.#notify({ host: "trade", method: "POST", path, attempt, waitMs: 0, why: "stale_timestamp: clock resynced" });
         attempt--;
         continue;
