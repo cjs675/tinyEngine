@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { TinyClient, yesOrderFromOutcome } from "../src/client.ts";
 import { signRequest } from "../src/cred.ts";
-import { ConfigError, NotFoundError, OrderRejectedError, OrderValidationError, OutcomeUnknownError, RateLimitedError } from "../src/errors.ts";
+import { AuthError, ConfigError, NotFoundError, OrderRejectedError, OrderValidationError, OutcomeUnknownError, ProtocolError, RateLimitedError } from "../src/errors.ts";
 import { API_KEY, fakeFetch, rejected, submitted, testClient } from "./helpers.ts";
 import { CANCEL_BODY, HMAC_SECRET, MARKET, ORDER_BODY, SIGNER_ADDRESS, SIGNER_KEY } from "./vectors.ts";
 
@@ -350,4 +350,65 @@ test("signs with any EIP-712 signer object", async () => {
   const { client } = testClient(fetch, { signer: privateKeyToAccount(SIGNER_KEY) });
   const prepared = await client.prepareOrder(DOC_ORDER);
   assert.equal(prepared.body, ORDER_BODY);
+});
+
+test("stale_timestamp with maxRetries 0 still resyncs clock and resends once", async () => {
+  const { fetch, calls } = fakeFetch([
+    { status: 401, body: '{"type":"auth_failed","ts_ms":"1","body":{"reason":"stale_timestamp"}}' },
+    { status: 200, body: '{"type":"time","ts_ms":"1797970621185","body":{"unix_ms":"1797970621185"}}' },
+    submitted("1797970611185000000"),
+  ]);
+  const { client } = testClient(fetch, { maxRetries: 0 });
+  const result = await client.placeOrder(DOC_ORDER);
+  assert.equal(result.status, "submitted");
+  assert.equal(calls.length, 3);
+});
+
+test("stale_timestamp falls back to AuthError when /v1/time fails", async () => {
+  const { fetch } = fakeFetch([
+    { status: 401, body: '{"type":"auth_failed","ts_ms":"1","body":{"reason":"stale_timestamp"}}' },
+    { status: 503, body: '{"error":"not_ready"}' },
+    { status: 503, body: '{"error":"not_ready"}' },
+  ]);
+  const { client } = testClient(fetch, { maxRetries: 1 });
+  await assert.rejects(
+    client.placeOrder(DOC_ORDER),
+    (error: unknown) => error instanceof AuthError && error.reason === "stale_timestamp",
+  );
+});
+
+test("cancelOrder annotates salt_reused after an uncertain earlier send", async () => {
+  const { fetch } = fakeFetch([{ status: 504 }, rejected("salt_reused")]);
+  const { client } = testClient(fetch);
+  await assert.rejects(
+    client.cancelOrder({ marketId: MARKET, orderId: "281474976710663", deadline: "1797970731" }),
+    (error: unknown) => error instanceof OrderRejectedError && error.reason === "salt_reused" && /may have already been accepted/.test(error.message),
+  );
+});
+
+test("prepareOrder rejects non-integer amount string with OrderValidationError", async () => {
+  const { fetch } = fakeFetch([]);
+  const { client } = testClient(fetch);
+  await assert.rejects(
+    client.prepareOrder({ ...DOC_ORDER, amount: "1.5" }),
+    OrderValidationError,
+  );
+});
+
+test("allOpenOrders throws ProtocolError past 1,000 pages", async () => {
+  let pageNum = 0;
+  const fetch = async () =>
+    new Response(
+      JSON.stringify({
+        anchor: { incarnation: "1", event_seq: "1" },
+        limit: 1000,
+        next_cursor: `cursor-${++pageNum}`,
+        count: 1,
+        orders: [{ order_id: String(pageNum) }],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  const { client } = testClient(fetch as typeof globalThis.fetch);
+  await assert.rejects(client.allOpenOrders(), (error: unknown) => error instanceof ProtocolError && /1,000 pages/.test(error.message));
+  assert.equal(pageNum, 1000);
 });
