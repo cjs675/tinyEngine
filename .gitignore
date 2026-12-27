@@ -32,3 +32,6 @@ Desktop.ini
 npm-debug.log*
 *.tmp
 *.temp
+
+# Local runtime caches
+data/
