@@ -314,7 +314,7 @@ export class UserStream extends Emitter<UserStreamEvents> {
         tracker.lastSync = this.#scheduler.now();
         try {
           const snapshot = await this.#readSnapshot(tracker.account === this.#own ? undefined : tracker.account);
-          if (this.#stopped) {
+          if (this.#stopped || this.#trackers.get(tracker.account) !== tracker) {
             tracker.syncing = false;
             return;
           }
