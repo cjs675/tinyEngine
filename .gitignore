@@ -35,3 +35,6 @@ npm-debug.log*
 
 # Local runtime caches
 data/
+
+# Rust build artifacts
+rust/target/
