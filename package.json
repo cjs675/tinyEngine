@@ -4,13 +4,14 @@
   "type": "module",
   "workspaces": [
     "sdk",
-    "mcp"
+    "mcp",
+    "engine"
   ],
   "scripts": {
-    "build": "npm run build -w sdk && npm run build -w mcp",
+    "build": "npm run build -w sdk && npm run build -w mcp && npm run build -w engine",
     "pretest": "npm run build -w sdk",
-    "test": "npm test -w sdk && npm test -w mcp",
-    "typecheck": "npm run build -w sdk && npm run typecheck -w sdk && npm run typecheck -w mcp",
+    "test": "npm test -w sdk && npm test -w mcp && npm test -w engine",
+    "typecheck": "npm run build -w sdk && npm run typecheck -w sdk && npm run typecheck -w mcp && npm run typecheck -w engine",
     "smoke": "node scripts/smoke.ts"
   },
   "engines": {
