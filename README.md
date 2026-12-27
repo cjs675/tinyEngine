@@ -1,44 +1,33 @@
-# Tiny tools (unofficial)
+# tinyEngine
 
-TypeScript tools for the [Tiny](https://tiny.xyz) exchange API, built by an
-independent developer.
+Rust SDK and live two-sided `post_only` market-making engine for the [Tiny](https://tiny.xyz) exchange (Monad prediction markets). Pure Rust (`rustls`, `k256`, `tiny-keccak`) — no OpenSSL, no npm.
 
-**This is not an official Tiny project.** Tiny did not make it, has not checked
-it and does not support it. Use it at your own risk.
-
-| Package | What it is |
-| - | - |
-| [`tinyxyz`](sdk) | The SDK: units, fees, signing, REST, market and user channels |
-| [`tinyxyz-mcp`](mcp) | An MCP server on top of the SDK, so an AI agent can read Tiny. Read-only unless you turn trading on |
+## Commands
 
 ```bash
-npm install tinyxyz      # the SDK
-npx -y tinyxyz-mcp       # the MCP server
+cd rust
+make check                        # clippy (-D warnings) + cargo test
+make release                      # build stripped release binaries
+make markets                      # sync trading markets + live tops -> data/markets.json
+make markets ARGS="--search btc"  # search cached markets
+make markets ARGS="--quoted"      # show markets with live bid & ask
+make run                          # run live market maker (reads ../.env or env)
 ```
 
-## Before you trade with it
+## Configuration
 
-- Real orders use real money, and Tiny's API is still changing.
-- Reads, live streams and request signing have been run against the live API.
-  So has one small post-only order, placed and cancelled without filling.
-  Fills, the other order kinds, batches and the heartbeat have only been tested
-  offline, against the examples in Tiny's docs, so start with the smallest order
-  you can.
-- Keep your signer key on a machine you control. Everything except placing,
-  cancelling and setting the heartbeat window works without it.
+Credentials go in `.env` at the repo root (git-ignored):
 
-## Work on it
-
-```bash
-npm install
-npm run build
-npm test             # offline
-npm run smoke        # live, read-only; uses .env if present
+```env
+TINY_ADDRESS=0x...
+TINY_API_KEY=...
+TINY_SECRET=...
+TINY_SIGNER_KEY=0x...
+TINY_WALLET=0x...
+TINY_MM_MARKETS=0x<market_id>
 ```
 
-Credentials go in `.env` at the repository root (it is git-ignored):
-`TINY_ADDRESS`, `TINY_API_KEY`, `TINY_SECRET`, and for trading `TINY_SIGNER_KEY`
-and `TINY_WALLET`. Scripts never print them.
+Optional overrides: `TINY_MM_ORDER_SHARES` (default `5`), `TINY_MM_HALF_SPREAD_CENTS` (`2`), `TINY_MM_SKEW_CENTS_PER_SHARE` (`0.2`), `TINY_MM_MAX_ORDER_SHARES` (`10`), `TINY_MM_MAX_ORDER_USD` (`5`), `TINY_MM_MAX_INVENTORY_SHARES` (`20`), `TINY_MM_REQUOTE_TICKS` (`1`), `TINY_MM_MIN_REQUOTE_MS` (`150`), `TINY_MM_HEARTBEAT_WINDOW_MS` (`30000`), `TINY_MM_MAX_OPEN_ORDERS` (`4`), `TINY_MM_MAX_ERRORS` (`5`), `TINY_MM_MAX_STALE_BOOK_MS` (`15000`).
 
 ## License
 
