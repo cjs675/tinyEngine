@@ -9,7 +9,7 @@ fn fmt_price(ppm: Option<u32>) -> String {
 
 #[tokio::main]
 async fn main() {
-    let _ = dotenvy::dotenv();
+    let _ = dotenvy::dotenv().or_else(|_| dotenvy::from_filename("../.env"));
     let args: Vec<String> = env::args().skip(1).collect();
     let mut sync = false;
     let mut all = false;

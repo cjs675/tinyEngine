@@ -5,7 +5,7 @@ use tiny_engine::runner::run_live;
 
 #[tokio::main]
 async fn main() {
-    let _ = dotenvy::dotenv();
+    let _ = dotenvy::dotenv().or_else(|_| dotenvy::from_filename("../.env"));
     let config = match EngineConfig::from_env() {
         Ok(c) => c,
         Err(e) => {
