@@ -297,3 +297,84 @@ test("the subscription request never carries the secret", () => {
   sockets[0]!.open();
   assert.ok(sockets[0]!.sent.every((m) => !m.includes(HMAC_SECRET)));
 });
+
+test("stop() during deferred readSnapshot suppresses resync", async () => {
+  let resolveSnap!: (s: any) => void;
+  const resyncs: string[] = [];
+  const { factory, sockets } = socketFactory();
+  const stream = new UserStream({
+    credentials: { address: ME, apiKey: API_KEY, secret: HMAC_SECRET },
+    readSnapshot: () => new Promise((resolve) => (resolveSnap = resolve)),
+    clock: () => 1_788_649_860_000,
+    webSocket: factory,
+    scheduler: new ManualScheduler(),
+    random: () => 0.5,
+  });
+  stream.on("resync", (account) => resyncs.push(account));
+  stream.start();
+  await goLive(stream, sockets);
+  stream.stop();
+  resolveSnap(snapshot(ME, "6"));
+  await flush();
+  assert.equal(resyncs.length, 0);
+  assert.equal(stream.state(ME), null);
+});
+
+test("stop() during failed snapshot backoff stops further snapshot calls", async () => {
+  let calls = 0;
+  const { factory, sockets } = socketFactory();
+  const scheduler = new ManualScheduler();
+  const stream = new UserStream({
+    credentials: { address: ME, apiKey: API_KEY, secret: HMAC_SECRET },
+    readSnapshot: async () => {
+      calls++;
+      throw new Error("boom");
+    },
+    clock: () => 1_788_649_860_000,
+    webSocket: factory,
+    scheduler,
+    random: () => 0.5,
+  });
+  stream.start();
+  await goLive(stream, sockets);
+  assert.equal(calls, 1);
+  stream.stop();
+  await scheduler.advance(15_000);
+  assert.equal(calls, 1);
+});
+
+test("unlisten() during in-flight readSnapshot suppresses resync", async () => {
+  let resolveSub!: (s: any) => void;
+  const resyncs: string[] = [];
+  const { factory, sockets } = socketFactory();
+  const stream = new UserStream({
+    credentials: { address: ME, apiKey: API_KEY, secret: HMAC_SECRET },
+    readSnapshot: (account) =>
+      account === SUB
+        ? new Promise((resolve) => (resolveSub = resolve))
+        : Promise.resolve(snapshot(ME, "6")),
+    clock: () => 1_788_649_860_000,
+    webSocket: factory,
+    scheduler: new ManualScheduler(),
+    random: () => 0.5,
+  });
+  stream.on("resync", (account) => resyncs.push(account));
+  stream.start();
+  await goLive(stream, sockets);
+  stream.listen([SUB]);
+  await flush();
+  stream.unlisten([SUB]);
+  resolveSub(snapshot(SUB, "6"));
+  await flush();
+  assert.deepEqual(resyncs, [ME]);
+  assert.equal(stream.state(SUB), null);
+});
+
+test("sub_wallet_bound normalizes mixed-case sub_account", () => {
+  const state = AccountState.fromSnapshot(snapshot(ME, "6"));
+  const mixedSub = SUB.replace("0x", "0x").slice(0, 2) + SUB.slice(2).toUpperCase();
+  state.apply({ event_type: "sub_wallet_bound", incarnation: "41", event_seq: "7", timestamp: "1", sub_account: SUB, wallet: ME } as any);
+  state.apply({ event_type: "sub_wallet_bound", incarnation: "41", event_seq: "8", timestamp: "2", sub_account: mixedSub, wallet: ME } as any);
+  assert.equal(state.subWallets.size, 1);
+  assert.ok(state.subWallets.has(SUB));
+});
