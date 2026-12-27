@@ -111,7 +111,10 @@ export class AccountState {
       }
       case "sub_wallet_bound": {
         const e = event as UserEvent & { sub_account: string; wallet: string };
-        if (!this.subWallets.has(e.sub_account)) this.subWallets.set(e.sub_account, { sub_account: e.sub_account, wallet: e.wallet });
+        const subAccount = e.sub_account.toLowerCase();
+        if (!this.subWallets.has(subAccount)) {
+          this.subWallets.set(subAccount, { sub_account: subAccount, wallet: e.wallet.toLowerCase() });
+        }
         break;
       }
       case "position": {
