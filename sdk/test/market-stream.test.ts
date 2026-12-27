@@ -207,3 +207,38 @@ test("PONG and non-JSON text do not break the stream", () => {
   sockets[0]!.receive("not json");
   assert.equal(errors.length, 1);
 });
+
+test("stale REST fetchBook is ignored after unsubscribe or newer WS book", async () => {
+  let resolveUnsub!: (book: any) => void;
+  let resolveStale!: (book: any) => void;
+  let call = 0;
+  const { stream, sockets } = setup({
+    initialBook: false,
+    fetchBook: () =>
+      new Promise((resolve) => {
+        call++;
+        if (call === 1) resolveUnsub = resolve;
+        else resolveStale = resolve;
+      }),
+  });
+  stream.subscribe([M, M2]);
+  stream.start();
+  sockets[0]!.open();
+
+  // Case 1: unsubscribed before REST book arrives.
+  sockets[0]!.receive(CARD);
+  stream.unsubscribe([M]);
+  resolveUnsub(JSON.parse(BOOK));
+  await flush();
+  assert.equal(stream.isReady(M), false);
+  assert.equal(stream.books.get(M)!.bestBid(), null);
+
+  // Case 2: newer WS book arrives before REST book resolves.
+  sockets[0]!.receive(CARD.replaceAll(M, M2));
+  const newerBook = BOOK.replaceAll(M, M2).replace("450000", "490000");
+  sockets[0]!.receive(newerBook);
+  assert.equal(stream.books.get(M2)!.bestBid(), 490000);
+  resolveStale(JSON.parse(BOOK.replaceAll(M, M2)));
+  await flush();
+  assert.equal(stream.books.get(M2)!.bestBid(), 490000);
+});
