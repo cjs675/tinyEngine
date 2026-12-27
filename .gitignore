@@ -9,3 +9,26 @@ node_modules/
 dist/
 *.tsbuildinfo
 coverage/
+
+# OS & machine-specific files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+
+# Editors & local tooling
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs & temp files
+*.log
+npm-debug.log*
+*.tmp
+*.temp
