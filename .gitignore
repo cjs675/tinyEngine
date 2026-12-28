@@ -1,6 +1,3 @@
-# Local copies of the API docs
-docs/
-
 # Secrets
 .env*
 

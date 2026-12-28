@@ -4,6 +4,8 @@
 
 # tinyEngine
 
+[![CI](https://github.com/cjs675/tinyEngine/actions/workflows/ci.yml/badge.svg)](https://github.com/cjs675/tinyEngine/actions/workflows/ci.yml)
+
 Rust SDK and live two-sided `post_only` market-making engine for the [Tiny](https://tiny.xyz) exchange (Monad prediction markets). Pure Rust (`rustls`, `k256`, `tiny-keccak`) — no OpenSSL, no npm.
 
 ## Commands
