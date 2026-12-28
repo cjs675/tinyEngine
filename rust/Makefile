@@ -1,4 +1,4 @@
-.PHONY: check lint test build release run markets
+.PHONY: check lint test build release run paper markets
 
 check: lint test
 
@@ -16,6 +16,9 @@ release:
 
 run:
 	cargo run --release --bin tiny-engine
+
+paper:
+	cargo run --release --bin tiny-engine -- --dry-run
 
 markets:
 	cargo run --release --bin markets -- $(ARGS)

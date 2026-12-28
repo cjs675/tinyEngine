@@ -14,6 +14,8 @@ pub enum ConfigError {
 
 #[derive(Debug, Clone)]
 pub struct EngineConfig {
+    pub strategy: String,
+    pub dry_run: bool,
     pub markets: Vec<String>,
     pub order_size: u64,
     pub half_spread_ppm: i64,
@@ -91,7 +93,12 @@ impl EngineConfig {
         let max_consecutive_errors = int_env("TINY_MM_MAX_ERRORS", 5, 1, 100)? as u32;
         let max_stale_book_ms = int_env("TINY_MM_MAX_STALE_BOOK_MS", 15_000, 1_000, 300_000)?;
 
+        let strategy = env_or("TINY_MM_STRATEGY", "basic_mm");
+        let dry_run = matches!(env_or("TINY_MM_DRY_RUN", "0").to_ascii_lowercase().as_str(), "1" | "true" | "yes");
+
         Ok(Self {
+            strategy,
+            dry_run,
             markets,
             order_size,
             half_spread_ppm,
