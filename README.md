@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./social-preview.png" alt="tinyEngine" width="640" />
+</p>
+
 # tinyEngine
 
 Rust SDK and live two-sided `post_only` market-making engine for the [Tiny](https://tiny.xyz) exchange (Monad prediction markets). Pure Rust (`rustls`, `k256`, `tiny-keccak`) — no OpenSSL, no npm.
