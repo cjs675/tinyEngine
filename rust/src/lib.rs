@@ -10,5 +10,6 @@ pub mod risk;
 pub mod runner;
 pub mod salt;
 pub mod signing;
+pub mod strategy;
 pub mod streams;
 pub mod units;
